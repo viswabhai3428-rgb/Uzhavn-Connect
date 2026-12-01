@@ -1,0 +1,690 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------- GLOBAL PRIMITIVES ----------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isBoundedStrList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || (val[0] is string && val[0].size() <= 600));
+    }
+
+    function isBoundedMapList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    function listingExistsWithSeller(enquiryType, listingId, sellerId) {
+      return (
+        enquiryType == 'equipment_rental'
+        && exists(/databases/$(database)/documents/equipment_rentals/$(listingId))
+        && get(/databases/$(database)/documents/equipment_rentals/$(listingId)).data.userId == sellerId
+      ) || (
+        enquiryType == 'seed_enquiry'
+        && exists(/databases/$(database)/documents/seed_listings/$(listingId))
+        && get(/databases/$(database)/documents/seed_listings/$(listingId)).data.userId == sellerId
+      ) || (
+        enquiryType == 'product_enquiry'
+        && exists(/databases/$(database)/documents/agri_products/$(listingId))
+        && get(/databases/$(database)/documents/agri_products/$(listingId)).data.userId == sellerId
+      );
+    }
+
+    // ---------------- ENTITY VALIDATION BLUEPRINTS ----------------
+
+    function isValidFarmerProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'email', 'role', 'district', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'email', 'role', 'district', 'taluk', 'village', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && isStr(data.name, 1, 120)
+        && isStr(data.email, 3, 200)
+        && data.role in ['small_farmer', 'medium_farmer', 'agri_worker', 'student', 'agri_officer']
+        && isStr(data.district, 2, 60)
+        && isOptStr(data, 'taluk', 80)
+        && isOptStr(data, 'village', 80)
+        && data.preferredLanguage in ['en', 'ta']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFarmLocation(data) {
+      return data.keys().hasAll(['userId', 'name', 'district', 'lat', 'lng', 'boundary', 'areaSqMeters', 'areaAcres', 'areaHectares', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'district', 'taluk', 'village', 'lat', 'lng', 'boundary', 'areaSqMeters', 'areaAcres', 'areaHectares', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isStr(data.name, 1, 140)
+        && isStr(data.district, 2, 60)
+        && isOptStr(data, 'taluk', 80)
+        && isOptStr(data, 'village', 80)
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && isBoundedMapList(data.boundary, 60)
+        && data.areaSqMeters is number && data.areaSqMeters >= 0
+        && data.areaAcres is number && data.areaAcres >= 0
+        && data.areaHectares is number && data.areaHectares >= 0
+        && isStr(data.source, 1, 120)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeatherAlert(data) {
+      return data.keys().hasAll(['userId', 'location', 'district', 'category', 'severity', 'titleEn', 'titleTa', 'messageEn', 'messageTa', 'metricSummary', 'source', 'sourceUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'location', 'district', 'category', 'severity', 'titleEn', 'titleTa', 'messageEn', 'messageTa', 'metricSummary', 'source', 'sourceUrl', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isStr(data.location, 1, 140)
+        && isStr(data.district, 2, 60)
+        && data.category in ['heavy_rain', 'moderate_rain', 'high_temperature', 'strong_wind', 'dry_conditions', 'irrigation_cue']
+        && data.severity in ['high', 'medium', 'low']
+        && isStr(data.titleEn, 1, 160)
+        && isStr(data.titleTa, 1, 200)
+        && isStr(data.messageEn, 1, 600)
+        && isStr(data.messageTa, 1, 800)
+        && isStr(data.metricSummary, 1, 200)
+        && isStr(data.source, 1, 120)
+        && isStr(data.sourceUrl, 1, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMarketPrice(data) {
+      return data.keys().hasAll(['userId', 'isPublic', 'crop', 'variety', 'district', 'market', 'minPrice', 'maxPrice', 'modalPrice', 'unit', 'date', 'source', 'sourceUrl', 'verificationStatus', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'isPublic', 'crop', 'variety', 'district', 'market', 'minPrice', 'maxPrice', 'modalPrice', 'unit', 'date', 'source', 'sourceUrl', 'verificationStatus', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.isPublic is bool
+        && isStr(data.crop, 1, 80)
+        && isStr(data.variety, 0, 80)
+        && isStr(data.district, 2, 60)
+        && isStr(data.market, 1, 120)
+        && data.minPrice is number && data.minPrice >= 0
+        && data.maxPrice is number && data.maxPrice >= 0
+        && data.modalPrice is number && data.modalPrice >= 0
+        && isStr(data.unit, 1, 40)
+        && isStr(data.date, 4, 20)
+        && isStr(data.source, 1, 140)
+        && isStr(data.sourceUrl, 1, 200)
+        && data.verificationStatus in ['verified_live', 'farmer_submitted', 'sample_demo']
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSoilInformation(data) {
+      return data.keys().hasAll(['userId', 'district', 'farmLocationName', 'landAreaAcres', 'soilType', 'irrigationType', 'waterAvailability', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'district', 'taluk', 'village', 'farmLocationName', 'surveyNumber', 'landAreaAcres', 'soilType', 'irrigationType', 'waterAvailability', 'previousCrop', 'currentCrop', 'notes', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isStr(data.district, 2, 60)
+        && isOptStr(data, 'taluk', 80)
+        && isOptStr(data, 'village', 80)
+        && isStr(data.farmLocationName, 1, 140)
+        && isOptStr(data, 'surveyNumber', 60)
+        && data.landAreaAcres is number && data.landAreaAcres >= 0
+        && isStr(data.soilType, 1, 80)
+        && isStr(data.irrigationType, 1, 80)
+        && data.waterAvailability in ['abundant', 'moderate', 'scarce', 'rainfed_only']
+        && isOptStr(data, 'previousCrop', 80)
+        && isOptStr(data, 'currentCrop', 80)
+        && isOptStr(data, 'notes', 1000)
+        && isStr(data.source, 1, 120)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImageAnalysis(data) {
+      return data.keys().hasAll(['userId', 'category', 'district', 'language', 'imageDataUrl', 'fileName', 'observations', 'possibleCrop', 'visibleSymptoms', 'possibleDiseaseOrPest', 'confidenceLevel', 'possibleCauses', 'recommendedNextSteps', 'preventionSuggestions', 'expertConfirmationRecommended', 'expertConfirmationReason', 'disclaimer', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'category', 'district', 'language', 'imageDataUrl', 'fileName', 'observations', 'possibleCrop', 'visibleSymptoms', 'possibleDiseaseOrPest', 'confidenceLevel', 'possibleCauses', 'recommendedNextSteps', 'preventionSuggestions', 'expertConfirmationRecommended', 'expertConfirmationReason', 'soilLabTestingNotice', 'disclaimer', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.category in ['crop_leaf', 'plant', 'crop_disease', 'pest', 'soil', 'field']
+        && isStr(data.district, 2, 60)
+        && data.language in ['en', 'ta']
+        && isStr(data.imageDataUrl, 1, 180000)
+        && isStr(data.fileName, 1, 140)
+        && isBoundedStrList(data.observations, 20)
+        && isStr(data.possibleCrop, 1, 160)
+        && isBoundedStrList(data.visibleSymptoms, 20)
+        && isStr(data.possibleDiseaseOrPest, 1, 200)
+        && isStr(data.confidenceLevel, 1, 80)
+        && isBoundedStrList(data.possibleCauses, 20)
+        && isBoundedStrList(data.recommendedNextSteps, 20)
+        && isBoundedStrList(data.preventionSuggestions, 20)
+        && data.expertConfirmationRecommended is bool
+        && isStr(data.expertConfirmationReason, 1, 600)
+        && isOptStr(data, 'soilLabTestingNotice', 600)
+        && isStr(data.disclaimer, 1, 600)
+        && isStr(data.source, 1, 120)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedRecommendation(data) {
+      return data.keys().hasAll(['userId', 'district', 'soilType', 'farmAreaAcres', 'waterAvailability', 'season', 'verifiedWeatherContext', 'recommendations', 'disclaimer', 'language', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'district', 'soilType', 'farmAreaAcres', 'waterAvailability', 'season', 'preferences', 'verifiedWeatherContext', 'recommendations', 'disclaimer', 'language', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isStr(data.district, 2, 60)
+        && isStr(data.soilType, 1, 80)
+        && data.farmAreaAcres is number && data.farmAreaAcres >= 0
+        && isStr(data.waterAvailability, 1, 40)
+        && isStr(data.season, 1, 80)
+        && isOptStr(data, 'preferences', 300)
+        && isStr(data.verifiedWeatherContext, 1, 400)
+        && isBoundedMapList(data.recommendations, 10)
+        && isStr(data.disclaimer, 1, 600)
+        && data.language in ['en', 'ta']
+        && isStr(data.source, 1, 140)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFarmingCalendar(data) {
+      return data.keys().hasAll(['userId', 'crop', 'district', 'sowingDate', 'tasks', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'crop', 'district', 'sowingDate', 'tasks', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && isStr(data.crop, 1, 80)
+        && isStr(data.district, 2, 60)
+        && isStr(data.sowingDate, 4, 20)
+        && isBoundedMapList(data.tasks, 50)
+        && isStr(data.source, 1, 140)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFarmerReport(data) {
+      return data.keys().hasAll(['userId', 'isPublic', 'reporterLabel', 'category', 'title', 'description', 'district', 'crop', 'date', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'isPublic', 'reporterLabel', 'category', 'title', 'description', 'district', 'village', 'crop', 'imageDataUrl', 'date', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.isPublic is bool
+        && isStr(data.reporterLabel, 1, 80)
+        && data.category in ['rain_damage', 'pest_attack', 'crop_disease', 'water_shortage', 'market_price', 'soil_problem', 'fertilizer_problem', 'other']
+        && isStr(data.title, 3, 180)
+        && isStr(data.description, 5, 2000)
+        && isStr(data.district, 2, 60)
+        && isOptStr(data, 'village', 80)
+        && isStr(data.crop, 1, 80)
+        && isOptStr(data, 'imageDataUrl', 180000)
+        && isStr(data.date, 4, 20)
+        && isStr(data.source, 1, 120)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFarmerInterview(data) {
+      return data.keys().hasAll(['userId', 'isPublic', 'farmerNameOrId', 'district', 'farmSizeAcres', 'crop', 'mainProblem', 'answers', 'date', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'isPublic', 'farmerNameOrId', 'district', 'village', 'farmSizeAcres', 'crop', 'mainProblem', 'answers', 'date', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.isPublic is bool
+        && isStr(data.farmerNameOrId, 1, 100)
+        && isStr(data.district, 2, 60)
+        && isOptStr(data, 'village', 80)
+        && data.farmSizeAcres is number && data.farmSizeAcres >= 0
+        && isStr(data.crop, 0, 80)
+        && isStr(data.mainProblem, 3, 300)
+        && data.answers is map
+        && data.answers.keys().hasOnly(['dailyChallenges', 'weatherAndWaterImpact', 'marketExperience', 'informationSources', 'hopesAndNeeds'])
+        && isOptStr(data.answers, 'dailyChallenges', 1000)
+        && isOptStr(data.answers, 'weatherAndWaterImpact', 1000)
+        && isOptStr(data.answers, 'marketExperience', 1000)
+        && isOptStr(data.answers, 'informationSources', 1000)
+        && isOptStr(data.answers, 'hopesAndNeeds', 1000)
+        && isStr(data.date, 4, 20)
+        && isStr(data.source, 1, 120)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmpathyMap(data) {
+      return data.keys().hasAll(['userId', 'isPublic', 'title', 'interviewCount', 'interviewIds', 'targetUsersSummary', 'thinks', 'feels', 'says', 'does', 'summaryNote', 'language', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'isPublic', 'title', 'interviewCount', 'interviewIds', 'targetUsersSummary', 'thinks', 'feels', 'says', 'does', 'summaryNote', 'language', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.isPublic is bool
+        && isStr(data.title, 2, 180)
+        && data.interviewCount is number && data.interviewCount >= 1
+        && isBoundedStrList(data.interviewIds, 50)
+        && isStr(data.targetUsersSummary, 1, 1000)
+        && isBoundedMapList(data.thinks, 20)
+        && isBoundedMapList(data.feels, 20)
+        && isBoundedMapList(data.says, 20)
+        && isBoundedMapList(data.does, 20)
+        && isStr(data.summaryNote, 1, 1000)
+        && data.language in ['en', 'ta']
+        && isStr(data.source, 1, 160)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIdentifiedProblem(data) {
+      return data.keys().hasAll(['userId', 'isPublic', 'title', 'category', 'frequencyCount', 'usersAffected', 'severityScore', 'urgencyScore', 'feasibilityScore', 'priorityScore', 'affectedRegions', 'affectedCrops', 'possibleRootCauses', 'evidenceSummary', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'isPublic', 'title', 'category', 'frequencyCount', 'usersAffected', 'severityScore', 'urgencyScore', 'feasibilityScore', 'priorityScore', 'affectedRegions', 'affectedCrops', 'possibleRootCauses', 'evidenceSummary', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.isPublic is bool
+        && isStr(data.title, 3, 200)
+        && isStr(data.category, 1, 80)
+        && data.frequencyCount is number && data.frequencyCount >= 0
+        && data.usersAffected is number && data.usersAffected >= 0
+        && data.severityScore is number && data.severityScore >= 1 && data.severityScore <= 10
+        && data.urgencyScore is number && data.urgencyScore >= 1 && data.urgencyScore <= 10
+        && data.feasibilityScore is number && data.feasibilityScore >= 1 && data.feasibilityScore <= 10
+        && data.priorityScore is number && data.priorityScore >= 0 && data.priorityScore <= 100
+        && isBoundedStrList(data.affectedRegions, 40)
+        && isBoundedStrList(data.affectedCrops, 30)
+        && isBoundedStrList(data.possibleRootCauses, 20)
+        && isStr(data.evidenceSummary, 1, 1500)
+        && isStr(data.source, 1, 160)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSolutionBlueprint(data) {
+      return data.keys().hasAll(['userId', 'isPublic', 'problemId', 'problemTitle', 'problemStatement', 'rootCause', 'targetUsers', 'tiers', 'language', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'isPublic', 'problemId', 'problemTitle', 'problemStatement', 'rootCause', 'targetUsers', 'tiers', 'language', 'source', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.isPublic is bool
+        && isStr(data.problemId, 1, 128)
+        && isStr(data.problemTitle, 3, 200)
+        && isStr(data.problemStatement, 1, 1200)
+        && isStr(data.rootCause, 1, 1000)
+        && isStr(data.targetUsers, 1, 500)
+        && isBoundedMapList(data.tiers, 5)
+        && data.language in ['en', 'ta']
+        && isStr(data.source, 1, 160)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEquipmentRental(data) {
+      return data.keys().hasAll(['userId', 'isPublic', 'equipmentName', 'category', 'rentalPrice', 'priceUnit', 'availabilityStatus', 'district', 'ownerName', 'contactInfo', 'operatorIncluded', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'isPublic', 'equipmentName', 'category', 'brandModel', 'horsepowerOrSpec', 'rentalPrice', 'priceUnit', 'availabilityStatus', 'district', 'taluk', 'village', 'ownerName', 'contactInfo', 'description', 'imageDataUrl', 'operatorIncluded', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.isPublic is bool
+        && isStr(data.equipmentName, 2, 140)
+        && data.category in ['tractor', 'rotavator', 'harvester', 'power_tiller', 'sprayer', 'seed_drill', 'cultivator', 'thresher', 'water_pump', 'other']
+        && isOptStr(data, 'brandModel', 100)
+        && isOptStr(data, 'horsepowerOrSpec', 100)
+        && data.rentalPrice is number && data.rentalPrice >= 0 && data.rentalPrice <= 1000000
+        && data.priceUnit in ['per_hour', 'per_day', 'per_acre']
+        && data.availabilityStatus in ['available', 'booked', 'unavailable']
+        && isStr(data.district, 2, 60)
+        && isOptStr(data, 'taluk', 80)
+        && isOptStr(data, 'village', 80)
+        && isStr(data.ownerName, 1, 100)
+        && isStr(data.contactInfo, 3, 80)
+        && isOptStr(data, 'description', 1000)
+        && isOptStr(data, 'imageDataUrl', 180000)
+        && data.operatorIncluded is bool
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeedListing(data) {
+      return data.keys().hasAll(['userId', 'isPublic', 'seedName', 'category', 'price', 'unit', 'stockQuantity', 'stockUnit', 'certifiedType', 'availabilityStatus', 'district', 'sellerName', 'sellerType', 'contactInfo', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'isPublic', 'seedName', 'variety', 'category', 'price', 'unit', 'stockQuantity', 'stockUnit', 'germinationRate', 'certifiedType', 'availabilityStatus', 'district', 'taluk', 'village', 'sellerName', 'sellerType', 'contactInfo', 'description', 'imageDataUrl', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.isPublic is bool
+        && isStr(data.seedName, 2, 140)
+        && isOptStr(data, 'variety', 100)
+        && data.category in ['paddy', 'millets', 'pulses', 'oilseeds', 'vegetables', 'fruits', 'cotton_sugarcane', 'fodder', 'other']
+        && data.price is number && data.price >= 0 && data.price <= 1000000
+        && data.unit in ['per_kg', 'per_packet', 'per_5kg_bag', 'per_25kg_bag']
+        && data.stockQuantity is number && data.stockQuantity >= 0 && data.stockQuantity <= 1000000
+        && isStr(data.stockUnit, 1, 40)
+        && isOptStr(data, 'germinationRate', 40)
+        && data.certifiedType in ['certified', 'truthfully_labelled', 'traditional_heirloom', 'farmer_saved']
+        && data.availabilityStatus in ['in_stock', 'low_stock', 'out_of_stock']
+        && isStr(data.district, 2, 60)
+        && isOptStr(data, 'taluk', 80)
+        && isOptStr(data, 'village', 80)
+        && isStr(data.sellerName, 1, 100)
+        && data.sellerType in ['farmer', 'fpo_cooperative', 'agro_dealer', 'nursery']
+        && isStr(data.contactInfo, 3, 80)
+        && isOptStr(data, 'description', 1000)
+        && isOptStr(data, 'imageDataUrl', 180000)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgriProduct(data) {
+      return data.keys().hasAll(['userId', 'isPublic', 'productName', 'category', 'price', 'priceUnit', 'availableQuantity', 'quantityUnit', 'qualityGrade', 'availabilityStatus', 'district', 'sellerName', 'contactInfo', 'isSample', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'isPublic', 'productName', 'category', 'price', 'priceUnit', 'availableQuantity', 'quantityUnit', 'qualityGrade', 'harvestDate', 'availabilityStatus', 'district', 'taluk', 'village', 'sellerName', 'contactInfo', 'description', 'imageDataUrl', 'isSample', 'createdAt', 'updatedAt'])
+        && data.userId == request.auth.uid
+        && data.isPublic is bool
+        && isStr(data.productName, 2, 140)
+        && data.category in ['vegetables', 'fruits', 'paddy', 'coconut', 'groundnut', 'pulses_grains', 'spices_turmeric', 'sugarcane_jaggery', 'other']
+        && data.price is number && data.price >= 0 && data.price <= 1000000
+        && data.priceUnit in ['per_kg', 'per_quintal', 'per_tonne', 'per_piece', 'per_bunch', 'per_bag']
+        && data.availableQuantity is number && data.availableQuantity >= 0 && data.availableQuantity <= 1000000
+        && isStr(data.quantityUnit, 1, 40)
+        && data.qualityGrade in ['farm_fresh', 'organic', 'grade_a', 'standard']
+        && isOptStr(data, 'harvestDate', 20)
+        && data.availabilityStatus in ['available', 'limited', 'sold_out']
+        && isStr(data.district, 2, 60)
+        && isOptStr(data, 'taluk', 80)
+        && isOptStr(data, 'village', 80)
+        && isStr(data.sellerName, 1, 100)
+        && isStr(data.contactInfo, 3, 80)
+        && isOptStr(data, 'description', 1000)
+        && isOptStr(data, 'imageDataUrl', 180000)
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMarketplaceEnquiry(data) {
+      return data.keys().hasAll(['enquiryType', 'listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName', 'buyerContact', 'buyerDistrict', 'requestedQuantityOrDuration', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['enquiryType', 'listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName', 'buyerContact', 'buyerDistrict', 'requestedQuantityOrDuration', 'preferredDate', 'message', 'status', 'sellerReply', 'createdAt', 'updatedAt'])
+        && (data.buyerId == request.auth.uid || data.sellerId == request.auth.uid)
+        && data.enquiryType in ['equipment_rental', 'seed_enquiry', 'product_enquiry']
+        && isValidId(data.listingId)
+        && isStr(data.listingTitle, 1, 160)
+        && isValidId(data.sellerId)
+        && isStr(data.sellerName, 1, 100)
+        && isValidId(data.buyerId)
+        && isStr(data.buyerName, 1, 100)
+        && isStr(data.buyerContact, 3, 80)
+        && isStr(data.buyerDistrict, 2, 60)
+        && isStr(data.requestedQuantityOrDuration, 1, 100)
+        && isOptStr(data, 'preferredDate', 20)
+        && isStr(data.message, 3, 1000)
+        && data.status in ['pending', 'responded', 'closed']
+        && isOptStr(data, 'sellerReply', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------- PRIVATE USER PROFILE (STRICT PII ISOLATION) ----------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidFarmerProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidFarmerProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'district', 'taluk', 'village', 'preferredLanguage', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    // ---------------- PRIVATE OWNER-ONLY COLLECTIONS ----------------
+    match /farm_locations/{locationId} {
+      allow get: if isSignedIn() && isValidId(locationId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(locationId)
+        && isValidFarmLocation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(locationId)
+        && isValidFarmLocation(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'district', 'taluk', 'village', 'lat', 'lng', 'boundary', 'areaSqMeters', 'areaAcres', 'areaHectares', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(locationId) && existing().userId == request.auth.uid;
+    }
+
+    match /weather_alerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(alertId)
+        && isValidWeatherAlert(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(alertId) && existing().userId == request.auth.uid;
+    }
+
+    match /soil_information/{profileId} {
+      allow get: if isSignedIn() && isValidId(profileId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(profileId)
+        && isValidSoilInformation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(profileId)
+        && isValidSoilInformation(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['district', 'taluk', 'village', 'farmLocationName', 'surveyNumber', 'landAreaAcres', 'soilType', 'irrigationType', 'waterAvailability', 'previousCrop', 'currentCrop', 'notes', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(profileId) && existing().userId == request.auth.uid;
+    }
+
+    match /image_analyses/{analysisId} {
+      allow get: if isSignedIn() && isValidId(analysisId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(analysisId)
+        && isValidImageAnalysis(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(analysisId) && existing().userId == request.auth.uid;
+    }
+
+    match /saved_recommendations/{recId} {
+      allow get: if isSignedIn() && isValidId(recId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(recId)
+        && isValidSavedRecommendation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(recId) && existing().userId == request.auth.uid;
+    }
+
+    match /farming_calendars/{calendarId} {
+      allow get: if isSignedIn() && isValidId(calendarId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(calendarId)
+        && isValidFarmingCalendar(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(calendarId)
+        && isValidFarmingCalendar(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['tasks', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(calendarId) && existing().userId == request.auth.uid;
+    }
+
+    // ---------------- SHARED COMMUNITY & HACKATHON RESEARCH COLLECTIONS ----------------
+    match /market_prices/{priceId} {
+      allow get: if isSignedIn() && isValidId(priceId) && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(priceId)
+        && isValidMarketPrice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(priceId) && existing().userId == request.auth.uid;
+    }
+
+    match /farmer_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(reportId)
+        && isValidFarmerReport(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(reportId) && existing().userId == request.auth.uid;
+    }
+
+    match /farmer_interviews/{interviewId} {
+      allow get: if isSignedIn() && isValidId(interviewId) && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(interviewId)
+        && isValidFarmerInterview(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(interviewId)
+        && isValidFarmerInterview(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['farmerNameOrId', 'district', 'village', 'farmSizeAcres', 'crop', 'mainProblem', 'answers', 'date', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(interviewId) && existing().userId == request.auth.uid;
+    }
+
+    match /empathy_maps/{mapId} {
+      allow get: if isSignedIn() && isValidId(mapId) && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(mapId)
+        && isValidEmpathyMap(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(mapId) && existing().userId == request.auth.uid;
+    }
+
+    match /identified_problems/{problemId} {
+      allow get: if isSignedIn() && isValidId(problemId) && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(problemId)
+        && isValidIdentifiedProblem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(problemId) && existing().userId == request.auth.uid;
+    }
+
+    match /solutions/{solutionId} {
+      allow get: if isSignedIn() && isValidId(solutionId) && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(solutionId)
+        && isValidSolutionBlueprint(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(solutionId) && existing().userId == request.auth.uid;
+    }
+
+    // ---------------- UZHAVAN CONNECT MARKETPLACE & RENTALS ----------------
+    match /equipment_rentals/{rentalId} {
+      allow get: if isSignedIn() && isValidId(rentalId) && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(rentalId)
+        && isValidEquipmentRental(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(rentalId)
+        && isValidEquipmentRental(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['equipmentName', 'category', 'brandModel', 'horsepowerOrSpec', 'rentalPrice', 'priceUnit', 'availabilityStatus', 'district', 'taluk', 'village', 'ownerName', 'contactInfo', 'description', 'imageDataUrl', 'operatorIncluded', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(rentalId) && existing().userId == request.auth.uid;
+    }
+
+    match /seed_listings/{seedId} {
+      allow get: if isSignedIn() && isValidId(seedId) && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(seedId)
+        && isValidSeedListing(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(seedId)
+        && isValidSeedListing(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['seedName', 'variety', 'category', 'price', 'unit', 'stockQuantity', 'stockUnit', 'germinationRate', 'certifiedType', 'availabilityStatus', 'district', 'taluk', 'village', 'sellerName', 'sellerType', 'contactInfo', 'description', 'imageDataUrl', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(seedId) && existing().userId == request.auth.uid;
+    }
+
+    match /agri_products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid);
+      allow create: if isVerified() && isValidId(productId)
+        && isValidAgriProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(productId)
+        && isValidAgriProduct(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['productName', 'category', 'price', 'priceUnit', 'availableQuantity', 'quantityUnit', 'qualityGrade', 'harvestDate', 'availabilityStatus', 'district', 'taluk', 'village', 'sellerName', 'contactInfo', 'description', 'imageDataUrl', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(productId) && existing().userId == request.auth.uid;
+    }
+
+    match /marketplace_enquiries/{enquiryId} {
+      allow get: if isSignedIn() && isValidId(enquiryId) && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+      allow create: if isVerified() && isValidId(enquiryId)
+        && isValidMarketplaceEnquiry(incoming())
+        && incoming().buyerId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && listingExistsWithSeller(incoming().enquiryType, incoming().listingId, incoming().sellerId);
+      allow update: if isVerified() && isValidId(enquiryId)
+        && isValidMarketplaceEnquiry(incoming())
+        && existing().status != 'closed'
+        && incoming().buyerId == existing().buyerId
+        && incoming().sellerId == existing().sellerId
+        && incoming().listingId == existing().listingId
+        && incoming().enquiryType == existing().enquiryType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().sellerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sellerReply', 'updatedAt'])) ||
+          (existing().buyerId == request.auth.uid && incoming().status == 'closed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(enquiryId) && existing().buyerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "users": [],
+  "sessions": [],
+  "farms": [],
+  "farm_locations": [],
+  "weather_data": [
+    {
+      "id": "wth-1795068821162-47efa9",
+      "userId": "guest",
+      "district": "Villupuram",
+      "location": "Villupuram, Tamil Nadu",
+      "temperatureC": 30.1,
+      "humidityPct": 51,
+      "rainMm": 0,
+      "source": "Open-Meteo Weather API",
+      "sourceUrl": "https://open-meteo.com/",
+      "verificationStatus": "verified_live",
+      "timestamp": "2026-11-19T06:13:41.160Z"
+    }
+  ],
+  "weather_alerts": [
+    {
+      "id": "walt-1795068821161-a36eb5",
+      "location": "Villupuram, Tamil Nadu",
+      "district": "Villupuram",
+      "category": "irrigation_cue",
+      "severity": "low",
+      "titleEn": "Low Rain Probability — Check Field Soil Moisture",
+      "titleTa": "குறைந்த மழை வாய்ப்பு — மண் ஈரப்பதத்தைச் சரிபார்க்கவும்",
+      "messageEn": "Minimal rainfall is forecast over the next 72 hours. Inspect root-zone soil moisture manually before scheduling your next irrigation cycle.",
+      "messageTa": "அடுத்த 72 மணி நேரத்தில் குறிப்பிடத்தக்க மழை வாய்ப்பு இல்லை. அடுத்த நீர்ப்பாசனத்திற்கு முன் வேர்ப்பகுதி மண் ஈரப்பதத்தை நேரடியாகச் சரிபார்க்கவும்.",
+      "metricSummary": "72h Forecast Rain: 0.2 mm · Humidity: 51%",
+      "source": "Open-Meteo Live Forecast",
+      "sourceUrl": "https://open-meteo.com/",
+      "timestamp": "2026-11-19T06:13:41.160Z",
+      "userId": "guest"
+    }
+  ],
+  "market_prices": [],
+  "soil_information": [],
+  "crop_information": [],
+  "image_analyses": [],
+  "farmer_reports": [],
+  "farmer_interviews": [],
+  "empathy_maps": [],
+  "identified_problems": [],
+  "solutions": [],
+  "farming_calendars": [],
+  "saved_recommendations": [],
+  "research_sources": [
+    {
+      "id": "src-open-meteo",
+      "name": "Open-Meteo Weather Forecast API",
+      "url": "https://open-meteo.com/",
+      "dataType": "Real-time weather & hourly/daily rainfall forecasts",
+      "verificationStatus": "verified_live",
+      "timestamp": "2026-11-19T06:13:34.545Z"
+    },
+    {
+      "id": "src-osm",
+      "name": "OpenStreetMap & Nominatim",
+      "url": "https://www.openstreetmap.org/",
+      "dataType": "Geospatial map tiles & Tamil Nadu geocoding",
+      "verificationStatus": "verified_live",
+      "timestamp": "2026-11-19T06:13:34.545Z"
+    },
+    {
+      "id": "src-tnagmark",
+      "name": "Tamil Nadu Agricultural Marketing (TNAgmark / Uzhavan)",
+      "url": "https://www.tnagmark.tn.gov.in/",
+      "dataType": "Official Tamil Nadu market directory & Uzhavar Sandhai reference",
+      "verificationStatus": "tnau_reference",
+      "timestamp": "2026-11-19T06:13:34.545Z"
+    },
+    {
+      "id": "src-agmarknet",
+      "name": "Agmarknet / data.gov.in Agricultural Commodity Prices",
+      "url": "https://agmarknet.gov.in/",
+      "dataType": "Daily commodity prices (live when DATA_GOV_IN_API_KEY is configured)",
+      "verificationStatus": "tnau_reference",
+      "timestamp": "2026-11-19T06:13:34.545Z"
+    },
+    {
+      "id": "src-tnau",
+      "name": "TNAU Agritech Portal – Agro-Climatic Zones",
+      "url": "https://agritech.tnau.ac.in/",
+      "dataType": "Regional Tamil Nadu district agro-climatic & crop reference",
+      "verificationStatus": "tnau_reference",
+      "timestamp": "2026-11-19T06:13:34.545Z"
+    }
+  ],
+  "research_activity": []
+}

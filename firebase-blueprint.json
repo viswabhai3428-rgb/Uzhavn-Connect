@@ -1,0 +1,485 @@
+{
+  "entities": {
+    "FarmerProfile": {
+      "title": "FarmerProfile",
+      "description": "Private farmer user profile containing account identity and Tamil Nadu location preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["small_farmer", "medium_farmer", "agri_worker", "student", "agri_officer"] },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "taluk": { "type": "string", "maxLength": 80 },
+        "village": { "type": "string", "maxLength": 80 },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ta"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "email", "role", "district", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "FarmLocation": {
+      "title": "FarmLocation",
+      "description": "Private farm parcel pin and approximate map-drawn boundary in Tamil Nadu.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "taluk": { "type": "string", "maxLength": 80 },
+        "village": { "type": "string", "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "boundary": { "type": "array" },
+        "areaSqMeters": { "type": "number" },
+        "areaAcres": { "type": "number" },
+        "areaHectares": { "type": "number" },
+        "source": { "type": "string", "maxLength": 120 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "district", "lat", "lng", "boundary", "areaSqMeters", "areaAcres", "areaHectares", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "WeatherAlert": {
+      "title": "WeatherAlert",
+      "description": "Location-specific weather or rain alert derived from Open-Meteo forecast data.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "location": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "category": { "type": "string", "enum": ["heavy_rain", "moderate_rain", "high_temperature", "strong_wind", "dry_conditions", "irrigation_cue"] },
+        "severity": { "type": "string", "enum": ["high", "medium", "low"] },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "titleTa": { "type": "string", "maxLength": 200 },
+        "messageEn": { "type": "string", "maxLength": 600 },
+        "messageTa": { "type": "string", "maxLength": 800 },
+        "metricSummary": { "type": "string", "maxLength": 200 },
+        "source": { "type": "string", "maxLength": 120 },
+        "sourceUrl": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "location", "district", "category", "severity", "titleEn", "titleTa", "messageEn", "messageTa", "metricSummary", "source", "sourceUrl", "createdAt", "updatedAt"]
+    },
+    "MarketPrice": {
+      "title": "MarketPrice",
+      "description": "Shared agricultural market price record logged by farmers or sample demo datasets.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "crop": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "variety": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "market": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "minPrice": { "type": "number" },
+        "maxPrice": { "type": "number" },
+        "modalPrice": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "date": { "type": "string", "maxLength": 20 },
+        "source": { "type": "string", "maxLength": 140 },
+        "sourceUrl": { "type": "string", "maxLength": 200 },
+        "verificationStatus": { "type": "string", "enum": ["verified_live", "farmer_submitted", "sample_demo"] },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isPublic", "crop", "variety", "district", "market", "minPrice", "maxPrice", "modalPrice", "unit", "date", "source", "sourceUrl", "verificationStatus", "isSample", "createdAt", "updatedAt"]
+    },
+    "SoilInformation": {
+      "title": "SoilInformation",
+      "description": "Private farmer-entered land, soil, irrigation, and crop history record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "taluk": { "type": "string", "maxLength": 80 },
+        "village": { "type": "string", "maxLength": 80 },
+        "farmLocationName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "surveyNumber": { "type": "string", "maxLength": 60 },
+        "landAreaAcres": { "type": "number" },
+        "soilType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "irrigationType": { "type": "string", "maxLength": 80 },
+        "waterAvailability": { "type": "string", "enum": ["abundant", "moderate", "scarce", "rainfed_only"] },
+        "previousCrop": { "type": "string", "maxLength": 80 },
+        "currentCrop": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "source": { "type": "string", "maxLength": 120 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "district", "farmLocationName", "landAreaAcres", "soilType", "irrigationType", "waterAvailability", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "ImageAnalysis": {
+      "title": "ImageAnalysis",
+      "description": "Private Gemini Vision agricultural photo diagnostic record with compact preview thumbnail.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["crop_leaf", "plant", "crop_disease", "pest", "soil", "field"] },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "language": { "type": "string", "enum": ["en", "ta"] },
+        "imageDataUrl": { "type": "string", "maxLength": 180000 },
+        "fileName": { "type": "string", "maxLength": 140 },
+        "observations": { "type": "array" },
+        "possibleCrop": { "type": "string", "maxLength": 160 },
+        "visibleSymptoms": { "type": "array" },
+        "possibleDiseaseOrPest": { "type": "string", "maxLength": 200 },
+        "confidenceLevel": { "type": "string", "maxLength": 80 },
+        "possibleCauses": { "type": "array" },
+        "recommendedNextSteps": { "type": "array" },
+        "preventionSuggestions": { "type": "array" },
+        "expertConfirmationRecommended": { "type": "boolean" },
+        "expertConfirmationReason": { "type": "string", "maxLength": 600 },
+        "soilLabTestingNotice": { "type": "string", "maxLength": 600 },
+        "disclaimer": { "type": "string", "maxLength": 600 },
+        "source": { "type": "string", "maxLength": 120 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "district", "language", "imageDataUrl", "fileName", "observations", "possibleCrop", "visibleSymptoms", "possibleDiseaseOrPest", "confidenceLevel", "possibleCauses", "recommendedNextSteps", "preventionSuggestions", "expertConfirmationRecommended", "expertConfirmationReason", "disclaimer", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "SavedRecommendation": {
+      "title": "SavedRecommendation",
+      "description": "Private saved Gemini AI crop suitability recommendation linked to verified context.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "soilType": { "type": "string", "maxLength": 80 },
+        "farmAreaAcres": { "type": "number" },
+        "waterAvailability": { "type": "string", "maxLength": 40 },
+        "season": { "type": "string", "maxLength": 80 },
+        "preferences": { "type": "string", "maxLength": 300 },
+        "verifiedWeatherContext": { "type": "string", "maxLength": 400 },
+        "recommendations": { "type": "array" },
+        "disclaimer": { "type": "string", "maxLength": 600 },
+        "language": { "type": "string", "enum": ["en", "ta"] },
+        "source": { "type": "string", "maxLength": 140 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "district", "soilType", "farmAreaAcres", "waterAvailability", "season", "verifiedWeatherContext", "recommendations", "disclaimer", "language", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "FarmingCalendar": {
+      "title": "FarmingCalendar",
+      "description": "Private personalized crop calendar with tasks and completion status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "crop": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "sowingDate": { "type": "string", "maxLength": 20 },
+        "tasks": { "type": "array" },
+        "source": { "type": "string", "maxLength": 140 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "crop", "district", "sowingDate", "tasks", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "FarmerReport": {
+      "title": "FarmerReport",
+      "description": "Privacy-filtered community agricultural problem report (PII prohibited).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "reporterLabel": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "enum": ["rain_damage", "pest_attack", "crop_disease", "water_shortage", "market_price", "soil_problem", "fertilizer_problem", "other"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "village": { "type": "string", "maxLength": 80 },
+        "crop": { "type": "string", "maxLength": 80 },
+        "imageDataUrl": { "type": "string", "maxLength": 180000 },
+        "date": { "type": "string", "maxLength": 20 },
+        "source": { "type": "string", "maxLength": 120 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isPublic", "reporterLabel", "category", "title", "description", "district", "crop", "date", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "FarmerInterview": {
+      "title": "FarmerInterview",
+      "description": "Design Thinking farmer interview record for Empathy Mapping and Problem Intelligence.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "farmerNameOrId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "village": { "type": "string", "maxLength": 80 },
+        "farmSizeAcres": { "type": "number" },
+        "crop": { "type": "string", "maxLength": 80 },
+        "mainProblem": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "answers": { "type": "object" },
+        "date": { "type": "string", "maxLength": 20 },
+        "source": { "type": "string", "maxLength": 120 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isPublic", "farmerNameOrId", "district", "farmSizeAcres", "crop", "mainProblem", "answers", "date", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "EmpathyMap": {
+      "title": "EmpathyMap",
+      "description": "Evidence-tagged 4-quadrant Empathy Map synthesized from recorded interviews.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "interviewCount": { "type": "number" },
+        "interviewIds": { "type": "array" },
+        "targetUsersSummary": { "type": "string", "maxLength": 1000 },
+        "thinks": { "type": "array" },
+        "feels": { "type": "array" },
+        "says": { "type": "array" },
+        "does": { "type": "array" },
+        "summaryNote": { "type": "string", "maxLength": 1000 },
+        "language": { "type": "string", "enum": ["en", "ta"] },
+        "source": { "type": "string", "maxLength": 160 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isPublic", "title", "interviewCount", "interviewIds", "targetUsersSummary", "thinks", "feels", "says", "does", "summaryNote", "language", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "IdentifiedProblem": {
+      "title": "IdentifiedProblem",
+      "description": "Prioritized agricultural problem synthesized strictly from recorded interviews and community reports.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "frequencyCount": { "type": "number" },
+        "usersAffected": { "type": "number" },
+        "severityScore": { "type": "number" },
+        "urgencyScore": { "type": "number" },
+        "feasibilityScore": { "type": "number" },
+        "priorityScore": { "type": "number" },
+        "affectedRegions": { "type": "array" },
+        "affectedCrops": { "type": "array" },
+        "possibleRootCauses": { "type": "array" },
+        "evidenceSummary": { "type": "string", "maxLength": 1500 },
+        "source": { "type": "string", "maxLength": 160 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isPublic", "title", "category", "frequencyCount", "usersAffected", "severityScore", "urgencyScore", "feasibilityScore", "priorityScore", "affectedRegions", "affectedCrops", "possibleRootCauses", "evidenceSummary", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "SolutionBlueprint": {
+      "title": "SolutionBlueprint",
+      "description": "3-tier agricultural solution blueprint (Simple, Technology-Based, Innovative) for an identified problem.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "problemId": { "type": "string", "maxLength": 128 },
+        "problemTitle": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "problemStatement": { "type": "string", "maxLength": 1200 },
+        "rootCause": { "type": "string", "maxLength": 1000 },
+        "targetUsers": { "type": "string", "maxLength": 500 },
+        "tiers": { "type": "array" },
+        "language": { "type": "string", "enum": ["en", "ta"] },
+        "source": { "type": "string", "maxLength": 160 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isPublic", "problemId", "problemTitle", "problemStatement", "rootCause", "targetUsers", "tiers", "language", "source", "isSample", "createdAt", "updatedAt"]
+    },
+    "EquipmentRental": {
+      "title": "EquipmentRental",
+      "description": "Tractor and agricultural equipment rental listing published by equipment owners across Tamil Nadu.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "equipmentName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["tractor", "rotavator", "harvester", "power_tiller", "sprayer", "seed_drill", "cultivator", "thresher", "water_pump", "other"] },
+        "brandModel": { "type": "string", "maxLength": 100 },
+        "horsepowerOrSpec": { "type": "string", "maxLength": 100 },
+        "rentalPrice": { "type": "number" },
+        "priceUnit": { "type": "string", "enum": ["per_hour", "per_day", "per_acre"] },
+        "availabilityStatus": { "type": "string", "enum": ["available", "booked", "unavailable"] },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "taluk": { "type": "string", "maxLength": 80 },
+        "village": { "type": "string", "maxLength": 80 },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "contactInfo": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "imageDataUrl": { "type": "string", "maxLength": 180000 },
+        "operatorIncluded": { "type": "boolean" },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isPublic", "equipmentName", "category", "rentalPrice", "priceUnit", "availabilityStatus", "district", "ownerName", "contactInfo", "operatorIncluded", "isSample", "createdAt", "updatedAt"]
+    },
+    "SeedListing": {
+      "title": "SeedListing",
+      "description": "Agricultural seed marketplace listing published by farmers, FPOs, nurseries, or seed sellers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "seedName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "variety": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["paddy", "millets", "pulses", "oilseeds", "vegetables", "fruits", "cotton_sugarcane", "fodder", "other"] },
+        "price": { "type": "number" },
+        "unit": { "type": "string", "enum": ["per_kg", "per_packet", "per_5kg_bag", "per_25kg_bag"] },
+        "stockQuantity": { "type": "number" },
+        "stockUnit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "germinationRate": { "type": "string", "maxLength": 40 },
+        "certifiedType": { "type": "string", "enum": ["certified", "truthfully_labelled", "traditional_heirloom", "farmer_saved"] },
+        "availabilityStatus": { "type": "string", "enum": ["in_stock", "low_stock", "out_of_stock"] },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "taluk": { "type": "string", "maxLength": 80 },
+        "village": { "type": "string", "maxLength": 80 },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "sellerType": { "type": "string", "enum": ["farmer", "fpo_cooperative", "agro_dealer", "nursery"] },
+        "contactInfo": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "imageDataUrl": { "type": "string", "maxLength": 180000 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isPublic", "seedName", "category", "price", "unit", "stockQuantity", "stockUnit", "certifiedType", "availabilityStatus", "district", "sellerName", "sellerType", "contactInfo", "isSample", "createdAt", "updatedAt"]
+    },
+    "AgriProductListing": {
+      "title": "AgriProductListing",
+      "description": "Direct farm produce listing for vegetables, fruits, paddy, coconut, groundnut, and other agricultural products.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "productName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["vegetables", "fruits", "paddy", "coconut", "groundnut", "pulses_grains", "spices_turmeric", "sugarcane_jaggery", "other"] },
+        "price": { "type": "number" },
+        "priceUnit": { "type": "string", "enum": ["per_kg", "per_quintal", "per_tonne", "per_piece", "per_bunch", "per_bag"] },
+        "availableQuantity": { "type": "number" },
+        "quantityUnit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "qualityGrade": { "type": "string", "enum": ["farm_fresh", "organic", "grade_a", "standard"] },
+        "harvestDate": { "type": "string", "maxLength": 20 },
+        "availabilityStatus": { "type": "string", "enum": ["available", "limited", "sold_out"] },
+        "district": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "taluk": { "type": "string", "maxLength": 80 },
+        "village": { "type": "string", "maxLength": 80 },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "contactInfo": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "imageDataUrl": { "type": "string", "maxLength": 180000 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isPublic", "productName", "category", "price", "priceUnit", "availableQuantity", "quantityUnit", "qualityGrade", "availabilityStatus", "district", "sellerName", "contactInfo", "isSample", "createdAt", "updatedAt"]
+    },
+    "MarketplaceEnquiry": {
+      "title": "MarketplaceEnquiry",
+      "description": "Private buyer or rental enquiry exchanged strictly between an enquiring farmer/buyer and the listing owner.",
+      "type": "object",
+      "properties": {
+        "enquiryType": { "type": "string", "enum": ["equipment_rental", "seed_enquiry", "product_enquiry"] },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "buyerContact": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "buyerDistrict": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "requestedQuantityOrDuration": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "preferredDate": { "type": "string", "maxLength": 20 },
+        "message": { "type": "string", "minLength": 3, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "responded", "closed"] },
+        "sellerReply": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enquiryType", "listingId", "listingTitle", "sellerId", "sellerName", "buyerId", "buyerName", "buyerContact", "buyerDistrict", "requestedQuantityOrDuration", "message", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerProfile" },
+      "description": "Private farmer user profiles strictly isolated to each authenticated owner."
+    },
+    "/farm_locations/{locationId}": {
+      "schema": { "$ref": "#/entities/FarmLocation" },
+      "description": "Private farm locations and approximate map boundaries owned by a farmer."
+    },
+    "/weather_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/WeatherAlert" },
+      "description": "Private location-specific weather alert logs owned by a farmer."
+    },
+    "/market_prices/{priceId}": {
+      "schema": { "$ref": "#/entities/MarketPrice" },
+      "description": "Shared Tamil Nadu market price records submitted by verified users."
+    },
+    "/soil_information/{profileId}": {
+      "schema": { "$ref": "#/entities/SoilInformation" },
+      "description": "Private land and soil details entered by a farmer."
+    },
+    "/image_analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/ImageAnalysis" },
+      "description": "Private Gemini Vision crop and soil photo analysis records."
+    },
+    "/saved_recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/SavedRecommendation" },
+      "description": "Private saved AI crop recommendations."
+    },
+    "/farming_calendars/{calendarId}": {
+      "schema": { "$ref": "#/entities/FarmingCalendar" },
+      "description": "Private personalized farming calendars and task reminders."
+    },
+    "/farmer_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/FarmerReport" },
+      "description": "Community agricultural problem reports with strict PII exclusion."
+    },
+    "/farmer_interviews/{interviewId}": {
+      "schema": { "$ref": "#/entities/FarmerInterview" },
+      "description": "Design Thinking farmer interview records for hackathon research."
+    },
+    "/empathy_maps/{mapId}": {
+      "schema": { "$ref": "#/entities/EmpathyMap" },
+      "description": "Synthesized 4-quadrant Empathy Maps grounded in recorded interviews."
+    },
+    "/identified_problems/{problemId}": {
+      "schema": { "$ref": "#/entities/IdentifiedProblem" },
+      "description": "Prioritized agricultural problems identified from collected evidence."
+    },
+    "/solutions/{solutionId}": {
+      "schema": { "$ref": "#/entities/SolutionBlueprint" },
+      "description": "3-tier AI-generated agricultural solution blueprints."
+    },
+    "/equipment_rentals/{rentalId}": {
+      "schema": { "$ref": "#/entities/EquipmentRental" },
+      "description": "Publicly browsable tractor and agricultural equipment rental listings with owner-only edit/delete."
+    },
+    "/seed_listings/{seedId}": {
+      "schema": { "$ref": "#/entities/SeedListing" },
+      "description": "Publicly browsable agricultural seed marketplace listings with seller-only edit/delete."
+    },
+    "/agri_products/{productId}": {
+      "schema": { "$ref": "#/entities/AgriProductListing" },
+      "description": "Publicly browsable direct agricultural product listings with seller-only edit/delete."
+    },
+    "/marketplace_enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/MarketplaceEnquiry" },
+      "description": "Participant-isolated rental and buyer enquiries accessible only to the buyer and listing seller."
+    }
+  }
+}

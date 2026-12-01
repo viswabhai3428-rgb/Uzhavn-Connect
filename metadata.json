@@ -1,0 +1,6 @@
+{
+  "name": "AgriPulse AI – Tamil Nadu",
+  "description": "Smart farming intelligence platform for Tamil Nadu farmers combining live Open-Meteo weather and rain alerts, interactive Leaflet farm mapping, Uzhavar/Agmarknet market price tools, soil and land guidance, Gemini Vision photo analysis, crop and irrigation advisors, farmer community reports, empathy mapping, and 6-page hackathon report generation.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
